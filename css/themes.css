@@ -1,0 +1,155 @@
+/* Material Design 3 Color & Design Tokens (Light & Dark Themes) */
+
+:root {
+  /* Typography — pure system font stack, zero external CDN dependencies */
+  --font-sans: "Roboto", "Segoe UI", "Noto Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Radii (Material 3 expressive rounded geometry) */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-full: 9999px;
+
+  /* Layout metrics */
+  --sidebar-width: 256px;
+  --topbar-height: 68px;
+  --bottomnav-height: 74px;
+  --tap-min: 48px;
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 160ms;
+  --dur-normal: 240ms;
+}
+
+/* Light Theme — Clean Sage-Neutral Surface with Deep Emerald Accent */
+html[data-theme="light"] {
+  --bg: #f4f7f5;
+  --surface: #ffffff;
+  --surface-1: #eff4f1;
+  --surface-2: #e6ede9;
+  --surface-3: #dce5df;
+  --surface-variant: #e3ebe6;
+
+  --text-primary: #111915;
+  --text-secondary: #435249;
+  --text-muted: #65756c;
+
+  --outline: #bcc9c1;
+  --outline-variant: #d9e2dc;
+
+  --primary: #0b7a4b;
+  --on-primary: #ffffff;
+  --primary-hover: #09643e;
+  --primary-container: #cdeedf;
+  --on-primary-container: #04321e;
+
+  --secondary: #386653;
+  --secondary-container: #d8ebe2;
+  --on-secondary-container: #123326;
+
+  --tertiary: #2c6580;
+  --tertiary-container: #d1eaf6;
+  --on-tertiary-container: #092c3c;
+
+  --danger: #ba1a1a;
+  --on-danger: #ffffff;
+  --danger-container: #ffdad6;
+  --on-danger-container: #410002;
+
+  --warning: #9a6000;
+  --warning-container: #ffdfab;
+  --on-warning-container: #382100;
+
+  --positive: #0b7a4b;
+  --expense-color: #c2413b;
+  --personal-color: #d97706;
+  --savings-color: #0284c7;
+  --income-color: #0b7a4b;
+
+  --scrim: rgba(10, 18, 13, 0.42);
+  --shadow-sm: 0 1px 3px rgba(10, 20, 14, 0.06), 0 1px 2px rgba(10, 20, 14, 0.04);
+  --shadow-md: 0 6px 20px rgba(10, 20, 14, 0.08), 0 2px 6px rgba(10, 20, 14, 0.04);
+  --shadow-lg: 0 16px 40px rgba(10, 20, 14, 0.16);
+  --fab-shadow: 0 6px 16px rgba(11, 122, 75, 0.28);
+
+  --chart-grid: #dde5e0;
+  --chart-axis: #7a8a81;
+  --chart-text: #37453d;
+  --tooltip-bg: #151d19;
+  --tooltip-text: #f3f7f4;
+
+  color-scheme: light;
+}
+
+/* Dark Theme — Sleek Black & Green Material Design 3 Palette */
+html[data-theme="dark"] {
+  --bg: #0b0e0c;
+  --surface: #121714;
+  --surface-1: #171e1a;
+  --surface-2: #1e2722;
+  --surface-3: #26312b;
+  --surface-variant: #212a25;
+
+  --text-primary: #e8efe9;
+  --text-secondary: #aec0b5;
+  --text-muted: #7f9488;
+
+  --outline: #3f4f46;
+  --outline-variant: #27322c;
+
+  --primary: #34d38a;
+  --on-primary: #032616;
+  --primary-hover: #52dfa0;
+  --primary-container: #0c4d31;
+  --on-primary-container: #b5f5d4;
+
+  --secondary: #8ed1b2;
+  --secondary-container: #1b3b2d;
+  --on-secondary-container: #c5eede;
+
+  --tertiary: #7cc9ec;
+  --tertiary-container: #103d52;
+  --on-tertiary-container: #cbeeff;
+
+  --danger: #ff897d;
+  --on-danger: #470002;
+  --danger-container: #661918;
+  --on-danger-container: #ffdad6;
+
+  --warning: #f5ba4a;
+  --warning-container: #4d3200;
+  --on-warning-container: #ffe2ad;
+
+  --positive: #34d38a;
+  --expense-color: #f87171;
+  --personal-color: #fbbf24;
+  --savings-color: #38bdf8;
+  --income-color: #34d38a;
+
+  --scrim: rgba(0, 0, 0, 0.68);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.65);
+  --fab-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+
+  --chart-grid: #25302a;
+  --chart-axis: #6f8277;
+  --chart-text: #c3d1c8;
+  --tooltip-bg: #232d27;
+  --tooltip-text: #eff5f1;
+
+  color-scheme: dark;
+}
