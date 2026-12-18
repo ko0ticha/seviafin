@@ -66,6 +66,7 @@
       incomes: [],
       personalExpenses: {}, // { 'YYYY-MM': { memberId: number } }
       sharedExpenses: [],
+      fixedExpenses: [],
       accounts: [],
       accountDeposits: [],
       goals: []
@@ -111,6 +112,7 @@
           ? raw.personalExpenses
           : {},
       sharedExpenses: Array.isArray(raw.sharedExpenses) ? raw.sharedExpenses : [],
+      fixedExpenses: Array.isArray(raw.fixedExpenses) ? raw.fixedExpenses : [],
       accounts: Array.isArray(raw.accounts) ? raw.accounts : [],
       accountDeposits: Array.isArray(raw.accountDeposits) ? raw.accountDeposits : [],
       goals: Array.isArray(raw.goals) ? raw.goals : []
@@ -149,6 +151,8 @@
           type: String(a.type || 'Обычный').trim(),
           annualRate: Math.max(0, Number(a.annualRate) || 0),
           interestType: a.interestType === 'compound' ? 'compound' : 'simple',
+          reinvestInterest: a.reinvestInterest == null ? a.interestType !== 'simple' : Boolean(a.reinvestInterest),
+          forecastMonths: Math.max(1, Math.min(600, parseInt(a.forecastMonths, 10) || 12)),
           initialBalance: Math.max(0, Number(a.initialBalance) || 0),
           startMonth: typeof a.startMonth === 'string' && /^\d{4}-\d{2}$/.test(a.startMonth)
             ? a.startMonth
@@ -211,7 +215,8 @@
             values: e.manualSplit && e.manualSplit.values && typeof e.manualSplit.values === 'object'
               ? e.manualSplit.values
               : {}
-          }
+          },
+          fixedExpenseId: e.fixedExpenseId ? String(e.fixedExpenseId) : null
         };
       });
 
@@ -228,8 +233,24 @@
           month: month,
           note: String(d.note || '').trim(),
           memberId: d.memberId ? String(d.memberId) : null,
+          allocations: Array.isArray(d.allocations) ? d.allocations.map(function (item) {
+            return { memberId: String(item.memberId || ''), amount: Math.max(0, Number(item.amount) || 0) };
+          }).filter(function (item) { return item.memberId && item.amount > 0; }) : [],
           linkedIncomeId: d.linkedIncomeId ? String(d.linkedIncomeId) : null,
           kind: d.kind === 'withdraw' ? 'withdraw' : 'deposit'
+        };
+      });
+
+    state.fixedExpenses = state.fixedExpenses
+      .filter(function (e) { return e && typeof e === 'object' && e.id && e.title; })
+      .map(function (e) {
+        return {
+          id: String(e.id), title: String(e.title).trim(), amount: Math.max(0, Number(e.amount) || 0),
+          categoryId: e.categoryId ? String(e.categoryId) : '',
+          splitMode: ['equal', 'proportional', 'manual'].indexOf(e.splitMode) !== -1 ? e.splitMode : 'equal',
+          manualSplit: { mode: e.manualSplit && e.manualSplit.mode === 'amount' ? 'amount' : 'percent', values: e.manualSplit && e.manualSplit.values || {} },
+          monthly: Boolean(e.monthly),
+          startMonth: typeof e.startMonth === 'string' && /^\d{4}-\d{2}$/.test(e.startMonth) ? e.startMonth : currentMonthStr()
         };
       });
 

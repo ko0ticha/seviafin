@@ -1225,6 +1225,7 @@
         '</div>' +
         (ui.expenseTab === 'shared'
           ? '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+              '<button type="button" class="btn btn-outlined btn-sm" id="fixed-expenses-btn">Постоянные расходы (' + state.fixedExpenses.length + ')</button>' +
               '<button type="button" class="btn btn-outlined btn-sm" id="manage-cats-btn">' + ICONS.tag + '<span>Категории (' + state.categories.length + ')</span></button>' +
               '<button type="button" class="btn btn-primary btn-sm" id="add-shared-btn">' + ICONS.plus + '<span>Добавить расход</span></button>' +
             '</div>'
@@ -1245,6 +1246,7 @@
     });
 
     if (ui.expenseTab === 'shared') {
+      root.querySelector('#fixed-expenses-btn').addEventListener('click', function () { openFixedExpensesModal(); });
       root.querySelector('#manage-cats-btn').addEventListener('click', function () { openCategoriesModal(); });
       root.querySelector('#add-shared-btn').addEventListener('click', function () { openSharedExpenseModal(); });
       var emptyAdd = root.querySelector('#empty-add-shared');
@@ -1297,7 +1299,10 @@
         '</button>';
       }).join('');
 
-    var filtered = state.sharedExpenses.filter(function (e) {
+    var periodExpenses = isYear
+      ? logic.getMonthsOfYear(ui.selectedYear).reduce(function (all, month) { return all.concat(logic.calculateMonthSummary(state, month).sharedExpensesList); }, [])
+      : logic.calculateMonthSummary(state, ui.selectedMonth).sharedExpensesList;
+    var filtered = periodExpenses.filter(function (e) {
       var inPeriod = isYear ? e.month.startsWith(yearStr + '-') : e.month === ui.selectedMonth;
       if (!inPeriod) return false;
       if (ui.expenseCatFilter !== 'all' && e.categoryId !== ui.expenseCatFilter) return false;
@@ -1356,6 +1361,7 @@
                 '<span>' + esc(cat ? cat.name : 'Без категории') + '</span>' +
                 '<span>·</span><span>' + logic.formatDateRU(exp.date) + '</span>' +
                 '<span class="badge ' + (exp.useDefaultSplit ? '' : 'tertiary') + '">' + esc(splitLabel) + '</span>' +
+                (exp.monthlyGenerated ? '<span class="badge primary">Ежемесячно</span>' : '') +
               '</div>' +
               '<div class="row-wrap mt-2" style="gap:6px">' + shareBadges + '</div>' +
               (splitRes.fallbackNote ? '<div class="text-xs text-muted mt-1">' + esc(splitRes.fallbackNote) + '</div>' : '') +
@@ -1363,8 +1369,8 @@
           '</div>' +
           '<div class="list-item-right">' +
             '<div class="list-item-amount">−' + logic.formatRUB(exp.amount) + '</div>' +
-            '<button type="button" class="icon-btn" data-edit-exp="' + esc(exp.id) + '" aria-label="Редактировать">' + ICONS.edit + '</button>' +
-            '<button type="button" class="icon-btn danger" data-del-exp="' + esc(exp.id) + '" aria-label="Удалить">' + ICONS.trash + '</button>' +
+            (exp.monthlyGenerated ? '' : '<button type="button" class="icon-btn" data-edit-exp="' + esc(exp.id) + '" aria-label="Редактировать">' + ICONS.edit + '</button>' +
+            '<button type="button" class="icon-btn danger" data-del-exp="' + esc(exp.id) + '" aria-label="Удалить">' + ICONS.trash + '</button>') +
           '</div>' +
         '</div>';
       }).join('') + '</div>';
@@ -1809,6 +1815,57 @@
     });
   }
 
+  function openFixedExpensesModal() {
+    function render(root) {
+      var body = root.querySelector('#modal-body');
+      var editing = null;
+      var used = state.sharedExpenses.filter(function (e) { return e.month === ui.selectedMonth; }).map(function (e) { return e.fixedExpenseId; });
+      body.innerHTML = '<p class="text-sm text-secondary mb-3">Создайте шаблоны и добавляйте их в расходы выбранного месяца — ' + esc(logic.getMonthLabel(ui.selectedMonth)) + '.</p>' +
+        '<div class="stack-sm mb-4">' + (state.fixedExpenses.length ? state.fixedExpenses.map(function (e) {
+      var alreadyAdded = used.indexOf(e.id) !== -1;
+      return '<div class="auto-rule-item"><div style="min-width:0;flex:1"><div class="font-semibold">' + esc(e.title) + '</div><div class="text-xs text-muted">' + logic.formatRUB(e.amount) + (getCategory(e.categoryId) ? ' · ' + esc(getCategory(e.categoryId).name) : '') + (e.monthly ? ' · Каждый месяц с ' + esc(logic.getMonthLabel(e.startMonth)) : '') + '</div></div>' +
+            (e.monthly ? '<span class="badge primary">Ежемесячно</span>' : '<button type="button" class="btn btn-tonal btn-sm" data-fixed-add="' + esc(e.id) + '"' + (alreadyAdded ? ' disabled' : '') + '>' + (alreadyAdded ? 'Добавлено' : 'Добавить в месяц') + '</button>') +
+            '<button type="button" class="icon-btn" data-fixed-edit="' + esc(e.id) + '" aria-label="Изменить">' + ICONS.edit + '</button><button type="button" class="icon-btn danger" data-fixed-del="' + esc(e.id) + '" aria-label="Удалить">' + ICONS.trash + '</button></div>';
+        }).join('') : '<div class="text-sm text-muted">Шаблонов пока нет.</div>') + '</div>' +
+        '<form id="fixed-form" class="sub-box form-stack"><div class="font-semibold">Новый постоянный расход</div>' +
+        '<div class="form-grid-2"><input id="fixed-title" class="input" required placeholder="Название, например аренда"><div class="input-with-suffix"><input id="fixed-amount" class="input" type="number" min="0.01" step="0.01" required placeholder="Сумма"><span class="input-suffix">₽</span></div></div>' +
+        '<select id="fixed-category" class="select"><option value="">— Без категории —</option>' + state.categories.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('') + '</select>' +
+        '<label class="check-row"><input type="checkbox" id="fixed-monthly"><span><strong>Списывать каждый месяц</strong><span class="text-xs text-muted" style="display:block">Расход будет учитываться автоматически, начиная с выбранного месяца.</span></span></label>' +
+        '<div class="field"><label class="field-label" for="fixed-start">Начать списания с</label><input id="fixed-start" class="input" type="month" value="' + esc(ui.selectedMonth) + '"></div>' +
+        '<button class="btn btn-primary" type="submit">Сохранить шаблон</button></form>';
+      body.querySelector('#fixed-form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        var title = body.querySelector('#fixed-title').value.trim();
+        var amount = Number(body.querySelector('#fixed-amount').value);
+        if (!title || !(amount > 0)) return;
+        if (editing) {
+          editing.title = title; editing.amount = logic.round2(amount); editing.categoryId = body.querySelector('#fixed-category').value;
+          editing.monthly = body.querySelector('#fixed-monthly').checked; editing.startMonth = body.querySelector('#fixed-start').value || ui.selectedMonth;
+        } else {
+          state.fixedExpenses.push({ id: storage.uid('fix'), title: title, amount: logic.round2(amount), categoryId: body.querySelector('#fixed-category').value, splitMode: 'equal', manualSplit: { mode: 'percent', values: {} }, monthly: body.querySelector('#fixed-monthly').checked, startMonth: body.querySelector('#fixed-start').value || ui.selectedMonth });
+        }
+        persist(); render(root);
+      });
+      body.querySelectorAll('[data-fixed-add]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var template = state.fixedExpenses.find(function (e) { return e.id === button.getAttribute('data-fixed-add'); });
+          if (!template) return;
+          state.sharedExpenses.push({ id: storage.uid('exp'), title: template.title, amount: template.amount, categoryId: template.categoryId, date: defaultDateInMonth(ui.selectedMonth), month: ui.selectedMonth, useDefaultSplit: true, splitMode: template.splitMode, manualSplit: template.manualSplit, fixedExpenseId: template.id });
+          persist(); render(root); renderCurrentView(); toast('Постоянный расход добавлен в месяц');
+        });
+      });
+      body.querySelectorAll('[data-fixed-del]').forEach(function (button) { button.addEventListener('click', function () {
+        var id = button.getAttribute('data-fixed-del'); state.fixedExpenses = state.fixedExpenses.filter(function (e) { return e.id !== id; }); persist(); render(root);
+      }); });
+      body.querySelectorAll('[data-fixed-edit]').forEach(function (button) { button.addEventListener('click', function () {
+        var template = state.fixedExpenses.find(function (e) { return e.id === button.getAttribute('data-fixed-edit'); }); if (!template) return; editing = template;
+        body.querySelector('#fixed-title').value = template.title; body.querySelector('#fixed-amount').value = template.amount; body.querySelector('#fixed-category').value = template.categoryId; body.querySelector('#fixed-monthly').checked = Boolean(template.monthly); body.querySelector('#fixed-start').value = template.startMonth || ui.selectedMonth;
+        var form = body.querySelector('#fixed-form'); form.querySelector('button[type="submit"]').textContent = 'Обновить шаблон';
+      }); });
+    }
+    openModal({ title: 'Постоянные расходы', wide: true, bodyHtml: '', footerHtml: '<button type="button" class="btn btn-primary" data-modal-close>Готово</button>', onMount: function (root) { render(root); } });
+  }
+
   /* ==================== VIEW 5: VIRTUAL ACCOUNTS ==================== */
   function renderAccounts(root) {
     var evalMonth = getEvaluationMonth();
@@ -1834,6 +1891,7 @@
 
     var cardsHtml = state.accounts.map(function (acc) {
       var snap = logic.simulateAccountToMonth(state, acc, evalMonth);
+      var forecast = logic.simulateAccountToMonth(state, acc, logic.addMonths(evalMonth, acc.forecastMonths || 12));
       var autoInfo = logic.getAccountAutoContributionForMonth(state, acc, evalMonth);
       var linkedGoals = state.goals.filter(function (g) { return g.accountId === acc.id; });
       var deposits = state.accountDeposits
@@ -1856,11 +1914,12 @@
         : '<details class="mt-3"><summary class="text-sm font-semibold text-secondary" style="cursor:pointer;user-select:none">Ручные операции (' + deposits.length + ')</summary>' +
             '<div class="stack-sm mt-2">' + deposits.slice(0, 12).map(function (d) {
               var m = d.memberId ? getMember(d.memberId) : null;
+              var allocationNames = (d.allocations || []).map(function (item) { var member = getMember(item.memberId); return member ? member.name + ' ' + logic.formatRUB(item.amount) : ''; }).filter(Boolean).join(' + ');
               var isW = d.kind === 'withdraw';
               return '<div class="auto-rule-item">' +
                 '<div style="min-width:0;flex:1">' +
                   '<div class="font-semibold">' + esc(d.note || (isW ? 'Снятие' : 'Пополнение')) + '</div>' +
-                  '<div class="text-xs text-muted">' + logic.formatDateRU(d.date) + (m ? ' · ' + esc(m.name) : ' · Без списания «на руки»') + (d.linkedIncomeId ? ' · В доходах' : '') + '</div>' +
+                  '<div class="text-xs text-muted">' + logic.formatDateRU(d.date) + (allocationNames ? ' · ' + esc(allocationNames) : (m ? ' · ' + esc(m.name) : ' · Без списания «на руки»')) + (d.linkedIncomeId ? ' · В доходах' : '') + '</div>' +
                 '</div>' +
                 '<div class="row" style="gap:4px">' +
                   '<span class="font-bold ' + (isW ? 'text-danger' : 'text-positive') + '">' + (isW ? '−' : '+') + logic.formatRUB(d.amount) + '</span>' +
@@ -1877,7 +1936,7 @@
             '<div class="row-wrap mt-1" style="gap:6px">' +
               '<span class="badge">' + esc(acc.type) + '</span>' +
               '<span class="badge primary">' + acc.annualRate + '% годовых</span>' +
-              '<span class="badge tertiary">' + (acc.interestType === 'compound' ? 'Сложный % (капитализация)' : 'Простой %') + '</span>' +
+              '<span class="badge tertiary">' + (acc.reinvestInterest ? 'С реинвестированием' : 'Без реинвестирования') + '</span>' +
             '</div>' +
           '</div>' +
           '<div class="row" style="gap:2px">' +
@@ -1892,6 +1951,7 @@
           '<div class="account-metric"><div class="account-metric-label">Автопополнение/мес</div><div class="account-metric-value">' + logic.formatRUB(autoInfo.total) + '</div></div>' +
         '</div>' +
         '<div class="text-xs text-muted mb-2">Открыт с ' + esc(logic.getMonthLabel(acc.startMonth)) + (acc.initialBalance > 0 ? ' · Начальный остаток: ' + logic.formatRUB(acc.initialBalance) : '') + (linkedGoals.length > 0 ? ' · Целей: ' + linkedGoals.length : '') + '</div>' +
+        '<div class="sub-box mb-3"><div class="font-semibold">Прогноз на ' + (acc.forecastMonths || 12) + ' мес.</div><div class="text-sm text-secondary mt-1">Ожидаемый баланс: <strong>' + logic.formatRUB(forecast.balance) + '</strong> · доход за срок: <strong>' + logic.formatRUB(forecast.accruedInterest - snap.accruedInterest) + '</strong></div></div>' +
         '<div class="stack-sm mb-3">' + rulesHtml + '</div>' +
         '<div class="row-wrap" style="gap:8px">' +
           '<button type="button" class="btn btn-tonal btn-sm" data-deposit-acc="' + esc(acc.id) + '">' + ICONS.plus + '<span>Ручное пополнение / снятие</span></button>' +
@@ -1961,6 +2021,7 @@
   function openAccountModal(accountId) {
     var existing = accountId ? getAccount(accountId) : null;
     var interestType = existing ? existing.interestType : 'compound';
+    var reinvest = existing ? existing.reinvestInterest !== false : true;
     var rules = existing ? existing.autoRules.map(function (r) { return Object.assign({}, r); }) : [];
 
     openModal({
@@ -1996,13 +2057,14 @@
             '</div>' +
           '</div>' +
           '<div class="field">' +
-            '<span class="field-label">Тип начисления процентов</span>' +
+            '<span class="field-label">Реинвестировать начисленные проценты?</span>' +
             '<div class="segmented-control full" id="af-interest-seg">' +
-              '<button type="button" class="seg-btn ' + (interestType === 'simple' ? 'active' : '') + '" data-it="simple">Простой % (без капитализации)</button>' +
-              '<button type="button" class="seg-btn ' + (interestType === 'compound' ? 'active' : '') + '" data-it="compound">Сложный % (с капитализацией)</button>' +
+              '<button type="button" class="seg-btn ' + (!reinvest ? 'active' : '') + '" data-it="simple">Нет, простой процент</button>' +
+              '<button type="button" class="seg-btn ' + (reinvest ? 'active' : '') + '" data-it="compound">Да, капитализация</button>' +
             '</div>' +
             '<span class="field-hint" id="af-int-hint"></span>' +
           '</div>' +
+          '<div class="field"><label class="field-label" for="af-forecast">Срок прогноза (месяцев)</label><input id="af-forecast" class="input" type="number" min="1" max="600" step="1" value="' + (existing ? existing.forecastMonths || 12 : 12) + '"></div>' +
           '<div class="field">' +
             '<label class="field-label" for="af-init">Начальный остаток (необязательно)</label>' +
             '<div class="input-with-suffix"><input id="af-init" class="input" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0" value="' + (existing && existing.initialBalance > 0 ? existing.initialBalance : '') + '"><span class="input-suffix">₽</span></div>' +
@@ -2134,6 +2196,8 @@
             existing.type = type;
             existing.annualRate = annualRate;
             existing.interestType = curIT;
+            existing.reinvestInterest = curIT === 'compound';
+            existing.forecastMonths = Math.max(1, Math.min(600, parseInt(root.querySelector('#af-forecast').value, 10) || 12));
             existing.startMonth = startMonth;
             existing.initialBalance = logic.round2(initialBalance);
             existing.autoRules = cleanRules;
@@ -2144,6 +2208,8 @@
               type: type,
               annualRate: annualRate,
               interestType: curIT,
+              reinvestInterest: curIT === 'compound',
+              forecastMonths: Math.max(1, Math.min(600, parseInt(root.querySelector('#af-forecast').value, 10) || 12)),
               startMonth: startMonth,
               initialBalance: logic.round2(initialBalance),
               autoRules: cleanRules
@@ -2172,7 +2238,6 @@
     var memOptsIncome = state.members.map(function (m) {
       return '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>';
     }).join('');
-    var memOptsOptional = '<option value="">— Из накопленных / внешних средств —</option>' + memOptsIncome;
 
     openModal({
       title: 'Ручная операция по счёту',
@@ -2211,8 +2276,10 @@
               '<select id="df-inc-member" class="select">' + memOptsIncome + '</select>' +
             '</div>' +
             '<div class="field" id="df-opt-member-box">' +
-              '<label class="field-label" for="df-opt-member">Из чьих средств «на руки» списать?</label>' +
-              '<select id="df-opt-member" class="select">' + memOptsOptional + '</select>' +
+              '<span class="field-label">Кто пополняет? (можно выбрать двух)</span>' +
+              '<div class="stack-sm">' + state.members.map(function (m, i) { return '<label class="check-row"><input type="checkbox" data-dep-member="' + esc(m.id) + '" ' + (i < 2 ? 'checked' : '') + '><span>' + esc(m.name) + '</span></label>'; }).join('') + '</div>' +
+              '<div class="segmented-control compact mt-2" id="df-split-mode"><button type="button" class="seg-btn active" data-mode="equal">Поровну</button><button type="button" class="seg-btn" data-mode="percent">По процентам</button></div>' +
+              '<div class="stack-sm mt-2" id="df-allocation-fields"></div>' +
             '</div>' +
           '</div>' +
         '</form>',
@@ -2221,6 +2288,14 @@
         '<button type="button" class="btn btn-primary" id="df-save">Сохранить</button>',
       onMount: function (root) {
         var curKind = 'deposit';
+        var contributionMode = 'equal';
+        function renderContributionFields() {
+          var box = root.querySelector('#df-allocation-fields');
+          var selected = Array.prototype.slice.call(root.querySelectorAll('[data-dep-member]:checked'));
+          box.innerHTML = contributionMode === 'percent' ? selected.map(function (el, index) {
+            return '<div class="input-with-suffix"><span class="text-sm" style="flex:1">' + esc(getMember(el.value).name) + '</span><input class="input" type="number" min="0" max="100" step="0.01" data-dep-percent="' + esc(el.value) + '" value="' + (selected.length === 2 ? (index === 0 ? 50 : 50) : 100) + '"><span class="input-suffix">%</span></div>';
+          }).join('') : '<div class="text-xs text-muted">Сумма будет поделена между выбранными участниками поровну.</div>';
+        }
         var alsoIncCheck = root.querySelector('#df-also-income');
 
         function syncVisibility() {
@@ -2241,6 +2316,11 @@
         });
 
         alsoIncCheck.addEventListener('change', syncVisibility);
+        root.querySelectorAll('[data-dep-member]').forEach(function (check) { check.addEventListener('change', renderContributionFields); });
+        root.querySelectorAll('#df-split-mode [data-mode]').forEach(function (button) { button.addEventListener('click', function () {
+          contributionMode = button.getAttribute('data-mode'); root.querySelectorAll('#df-split-mode .seg-btn').forEach(function (item) { item.classList.toggle('active', item === button); }); renderContributionFields();
+        }); });
+        renderContributionFields();
         syncVisibility();
 
         function save() {
@@ -2254,6 +2334,7 @@
           var depositId = storage.uid('dep');
           var linkedIncomeId = null;
           var memberId = null;
+          var allocations = [];
 
           if (curKind === 'deposit' && alsoIncCheck.checked) {
             memberId = root.querySelector('#df-inc-member').value;
@@ -2271,7 +2352,18 @@
               linkedDepositId: depositId
             });
           } else if (curKind === 'deposit') {
-            memberId = root.querySelector('#df-opt-member').value || null;
+            var selectedMembers = Array.prototype.slice.call(root.querySelectorAll('[data-dep-member]:checked'));
+            if (selectedMembers.length > 2) { toast('Можно выбрать не более двух участников', true); return; }
+            if (contributionMode === 'equal' && selectedMembers.length) {
+              var each = logic.round2(amount / selectedMembers.length);
+              selectedMembers.forEach(function (item, index) { allocations.push({ memberId: item.value, amount: index === selectedMembers.length - 1 ? logic.round2(amount - each * (selectedMembers.length - 1)) : each }); });
+            } else if (contributionMode === 'percent' && selectedMembers.length) {
+              var percents = selectedMembers.map(function (item) { var field = root.querySelector('[data-dep-percent="' + item.value + '"]'); return { id: item.value, weight: field ? Math.max(0, Number(field.value) || 0) : 0 }; });
+              if (percents.reduce(function (sum, item) { return sum + item.weight; }, 0) <= 0) { toast('Укажите проценты участия', true); return; }
+              var amounts = logic.allocateByWeights(amount, percents);
+              allocations = selectedMembers.map(function (item) { return { memberId: item.value, amount: amounts[item.value] || 0 }; }).filter(function (item) { return item.amount > 0; });
+            }
+            if (allocations.length === 1) memberId = allocations[0].memberId;
           }
 
           state.accountDeposits.push({
@@ -2282,6 +2374,7 @@
             month: month,
             note: note || (curKind === 'withdraw' ? 'Снятие' : 'Ручное пополнение'),
             memberId: memberId,
+            allocations: allocations,
             linkedIncomeId: linkedIncomeId,
             kind: curKind
           });

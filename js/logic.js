@@ -329,7 +329,11 @@
       if (d.kind === 'withdraw') withdrawsTotal += amt;
       else depositsTotal += amt;
 
-      if (d.memberId) {
+      if (d.allocations && d.allocations.length > 0) {
+        d.allocations.forEach(function (allocation) {
+          byMember[allocation.memberId] = round2((byMember[allocation.memberId] || 0) + signed * allocation.amount / amt);
+        });
+      } else if (d.memberId) {
         byMember[d.memberId] = round2((byMember[d.memberId] || 0) + signed);
       } else {
         unassignedNet += signed;
@@ -397,7 +401,7 @@
         balance = Math.max(0, principal + accruedInterest);
       }
 
-      if (account.interestType === 'simple') {
+      if (account.reinvestInterest === false || (account.reinvestInterest == null && account.interestType === 'simple')) {
         // Simple interest: ONLY on original net principal contributions, no compounding
         lastInterest = Math.max(0, principal) * monthlyRate;
       } else {
@@ -519,7 +523,7 @@
     for (var i = 1; i <= 600; i++) {
       principal += paceMonthly;
       var interest;
-      if (account.interestType === 'simple') {
+      if (account.reinvestInterest === false || (account.reinvestInterest == null && account.interestType === 'simple')) {
         interest = Math.max(0, principal) * monthlyRate;
       } else {
         interest = Math.max(0, balance + paceMonthly) * monthlyRate;
@@ -589,7 +593,26 @@
     // Shared expenses & category totals
     var categoryTotals = {};
     var sharedTotal = 0;
-    var monthSharedExpenses = state.sharedExpenses.filter(function (e) { return e.month === ym; });
+    var monthSharedExpenses = state.sharedExpenses.filter(function (e) { return e.month === ym; }).slice();
+    (state.fixedExpenses || []).forEach(function (fixed) {
+      if (!fixed.monthly || fixed.startMonth > ym) return;
+      var wasAdded = monthSharedExpenses.some(function (e) { return e.fixedExpenseId === fixed.id; });
+      if (!wasAdded) {
+        monthSharedExpenses.push({
+          id: 'monthly_' + fixed.id + '_' + ym,
+          monthlyGenerated: true,
+          fixedExpenseId: fixed.id,
+          title: fixed.title,
+          amount: fixed.amount,
+          categoryId: fixed.categoryId,
+          date: ym + '-01',
+          month: ym,
+          useDefaultSplit: true,
+          splitMode: fixed.splitMode,
+          manualSplit: fixed.manualSplit
+        });
+      }
+    });
 
     monthSharedExpenses.forEach(function (exp) {
       var amt = Math.max(0, Number(exp.amount) || 0);
